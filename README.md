@@ -1,16 +1,6 @@
 # IHateMoney API Client
 
-A TypeScript client library for the [IHateMoney](https://ihatemoney.org) API. Manage shared expenses with a clean, type-safe interface that works in browsers and native applications (mobile, desktop).
-
-## Features
-
-- ✨ **Full API Coverage** - Complete implementation of the IHateMoney REST API
-- 🔒 **Type-Safe** - Written in TypeScript with comprehensive type definitions
-- 🌐 **Universal** - Works in browsers and native applications (no Node.js dependencies)
-- 📚 **Well Documented** - JSDoc comments on all methods with examples
-- 🧪 **Tested** - Comprehensive test suite using Bun
-- 🔐 **Flexible Auth** - Supports both Basic Authentication and Bearer Tokens
-- 📖 **OpenAPI Spec** - Includes complete OpenAPI 3.0 specification
+A TypeScript client library for the [IHateMoney](https://ihatemoney.org) API. Manage shared expenses with a clean, type-safe interface.
 
 ## Installation
 
@@ -272,40 +262,6 @@ const currencies = await client.getCurrencies();
 // Returns: ['XXX', 'AED', 'AFN', 'USD', 'EUR', ...]
 ```
 
-## Error Handling
-
-The client throws `IHateMoneyError` for API errors:
-
-```typescript
-import { IHateMoneyError } from 'ihatemoney-client';
-
-try {
-  await client.getProject();
-} catch (error) {
-  if (error instanceof IHateMoneyError) {
-    console.error('API Error:', error.message);
-    console.error('Status:', error.status);
-    console.error('Details:', error.details);
-  }
-}
-```
-
-## TypeScript Types
-
-The library exports all TypeScript types for your convenience:
-
-```typescript
-import type {
-  Project,
-  Member,
-  Bill,
-  CreateBillInput,
-  UpdateBillInput,
-  MemberStatistics,
-  // ... and more
-} from 'ihatemoney-client';
-```
-
 ## Complete Example
 
 Here's a complete example creating a project and managing expenses:
@@ -422,30 +378,9 @@ bun run build
 bun run build:types
 ```
 
-### Project Structure
-
-```
-ihatemoney-client/
-├── src/
-│   ├── index.ts          # Main entry point
-│   ├── client.ts         # Client implementation
-│   ├── types.ts          # TypeScript types
-│   └── client.test.ts    # Tests
-├── examples/
-│   └── basic-usage.ts    # Usage examples
-├── dist/                 # Built files (generated)
-├── openapi.yaml          # OpenAPI 3.0 specification
-├── package.json
-├── tsconfig.json
-└── README.md
-```
-
 ### Running Examples
 
 ```bash
-# View the examples
-cat examples/basic-usage.ts
-
 # Run a specific example (uncomment the function first)
 bun run examples/basic-usage.ts
 ```
@@ -471,16 +406,14 @@ MIT
 
 - [IHateMoney Official Site](https://ihatemoney.org)
 - [IHateMoney GitHub](https://github.com/spiral-project/ihatemoney)
-- [API Documentation](API.md)
 
 ## Changelog
 
-### 1.0.0
+### 0.1.0
 
 - Initial release
 - Full API coverage
 - TypeScript support
 - Browser and native app compatibility
-- Comprehensive documentation
 - Complete test suite
 - OpenAPI 3.0 specification

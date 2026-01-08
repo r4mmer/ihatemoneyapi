@@ -1,6 +1,6 @@
 {
   "name": "ihatemoney-client",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "TypeScript client library for IHateMoney API",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
