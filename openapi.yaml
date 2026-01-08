@@ -1,0 +1,775 @@
+openapi: 3.0.3
+info:
+  title: IHateMoney API
+  description: |
+    REST API for IHateMoney - a web application to manage shared expenses.
+
+    ## Authentication
+
+    The API supports two authentication methods:
+
+    1. **Basic Authentication**: Use project ID as username and project password as password
+    2. **Bearer Token**: Generate a token using the `/api/projects/{id}/token` endpoint
+
+    Most endpoints require authentication except for:
+    - Creating a new project
+    - Getting the list of supported currencies
+  version: 1.0.0
+  contact:
+    name: IHateMoney
+    url: https://ihatemoney.org
+  license:
+    name: MIT
+
+servers:
+  - url: https://ihatemoney.org/api
+    description: Official IHateMoney instance
+  - url: http://localhost:5000/api
+    description: Local development server
+
+security:
+  - basicAuth: []
+  - bearerAuth: []
+
+tags:
+  - name: Projects
+    description: Project management operations
+  - name: Members
+    description: Member management operations
+  - name: Bills
+    description: Bill/expense management operations
+  - name: Statistics
+    description: Project statistics
+  - name: Currencies
+    description: Currency information
+
+paths:
+  /projects:
+    post:
+      tags:
+        - Projects
+      summary: Create a new project
+      description: Creates a new project. Does not require authentication.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - name
+                - id
+                - password
+                - contact_email
+              properties:
+                name:
+                  type: string
+                  description: Project name
+                  example: Weekend Trip
+                id:
+                  type: string
+                  description: Project identifier (will be normalized)
+                  pattern: ^[a-z0-9-]+$
+                  example: weekend-trip
+                password:
+                  type: string
+                  description: Project password/private code
+                  example: secret123
+                contact_email:
+                  type: string
+                  format: email
+                  description: Contact email for password recovery
+                  example: admin@example.com
+                default_currency:
+                  type: string
+                  description: Default currency (ISO 4217 code)
+                  default: XXX
+                  example: USD
+      responses:
+        '200':
+          description: Project created successfully
+          content:
+            application/json:
+              schema:
+                type: string
+                description: Normalized project ID
+                example: weekendtrip
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /projects/{id}:
+    get:
+      tags:
+        - Projects
+      summary: Get project information
+      description: Retrieves project details including members
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Project information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags:
+        - Projects
+      summary: Update project
+      description: Updates project settings. Requires current password for security.
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - name
+                - id
+                - current_password
+                - contact_email
+              properties:
+                name:
+                  type: string
+                  description: Project name
+                id:
+                  type: string
+                  description: Project ID (cannot be changed)
+                current_password:
+                  type: string
+                  description: Current password for verification
+                password:
+                  type: string
+                  description: New password (optional)
+                contact_email:
+                  type: string
+                  format: email
+                  description: Contact email
+                default_currency:
+                  type: string
+                  description: Default currency (ISO 4217 code)
+      responses:
+        '200':
+          description: Project updated successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags:
+        - Projects
+      summary: Delete project
+      description: Permanently deletes a project. This action is irreversible.
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Project deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /projects/{id}/token:
+    get:
+      tags:
+        - Projects
+      summary: Generate authentication token
+      description: |
+        Generates an authentication token for the project.
+        The token can be used for API authentication or to create invitation links.
+        Store tokens securely as they provide almost full access to the project.
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Token generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /projects/{id}/members:
+    get:
+      tags:
+        - Members
+      summary: Get all members
+      description: Retrieves all members of the project
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: List of members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Member'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags:
+        - Members
+      summary: Add a member
+      description: Adds a new member to the project
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  description: Member name
+                  example: Alice
+                weight:
+                  type: number
+                  format: float
+                  description: Weight for bill splitting
+                  default: 1.0
+                  example: 1.0
+      responses:
+        '200':
+          description: Member created successfully
+          content:
+            application/json:
+              schema:
+                type: integer
+                description: ID of the created member
+                example: 123
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /projects/{id}/members/{memberId}:
+    put:
+      tags:
+        - Members
+      summary: Update a member
+      description: Updates member information
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/MemberId'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  description: Member name
+                weight:
+                  type: number
+                  format: float
+                  description: Weight for bill splitting
+                activated:
+                  type: boolean
+                  description: Whether the member is active
+      responses:
+        '200':
+          description: Member updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags:
+        - Members
+      summary: Delete a member
+      description: Removes a member from the project
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/MemberId'
+      responses:
+        '200':
+          description: Member deleted successfully
+          content:
+            application/json:
+              schema:
+                type: string
+                example: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /projects/{id}/bills:
+    get:
+      tags:
+        - Bills
+      summary: Get all bills
+      description: Retrieves all bills for the project
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: List of bills
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Bill'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags:
+        - Bills
+      summary: Create a bill
+      description: Creates a new bill/expense
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - what
+                - payer
+                - payed_for
+                - amount
+              properties:
+                what:
+                  type: string
+                  description: Description of the expense
+                  example: Dinner at restaurant
+                payer:
+                  type: integer
+                  description: ID of the member who paid
+                  example: 1
+                payed_for:
+                  type: array
+                  items:
+                    type: integer
+                  description: IDs of members who owe for this bill
+                  example: [1, 2, 3]
+                amount:
+                  type: number
+                  format: float
+                  description: Amount paid
+                  example: 75.50
+                date:
+                  type: string
+                  format: date
+                  description: Date of the bill (yyyy-mm-dd)
+                  example: '2024-01-15'
+                original_currency:
+                  type: string
+                  description: Currency code (ISO 4217)
+                  example: USD
+                external_link:
+                  type: string
+                  format: uri
+                  description: Optional external link
+      responses:
+        '200':
+          description: Bill created successfully
+          content:
+            application/json:
+              schema:
+                type: integer
+                description: ID of the created bill
+                example: 42
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /projects/{id}/bills/{billId}:
+    get:
+      tags:
+        - Bills
+      summary: Get a bill
+      description: Retrieves a specific bill by ID
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/BillId'
+      responses:
+        '200':
+          description: Bill information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bill'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags:
+        - Bills
+      summary: Update a bill
+      description: Updates an existing bill
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/BillId'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - what
+                - payer
+                - payed_for
+                - amount
+              properties:
+                what:
+                  type: string
+                  description: Description of the expense
+                payer:
+                  type: integer
+                  description: ID of the member who paid
+                payed_for:
+                  type: array
+                  items:
+                    type: integer
+                  description: IDs of members who owe for this bill
+                amount:
+                  type: number
+                  format: float
+                  description: Amount paid
+                date:
+                  type: string
+                  format: date
+                  description: Date of the bill
+                original_currency:
+                  type: string
+                  description: Currency code (ISO 4217)
+                external_link:
+                  type: string
+                  format: uri
+                  description: Optional external link
+      responses:
+        '200':
+          description: Bill updated successfully
+          content:
+            application/json:
+              schema:
+                type: integer
+                description: ID of the updated bill
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags:
+        - Bills
+      summary: Delete a bill
+      description: Removes a bill from the project
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/BillId'
+      responses:
+        '200':
+          description: Bill deleted successfully
+          content:
+            application/json:
+              schema:
+                type: string
+                example: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /projects/{id}/statistics:
+    get:
+      tags:
+        - Statistics
+      summary: Get project statistics
+      description: Retrieves statistics for each member including paid, spent, and balance
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Project statistics
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MemberStatistics'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /currencies:
+    get:
+      tags:
+        - Currencies
+      summary: Get supported currencies
+      description: Retrieves the list of supported currency codes (ISO 4217)
+      security: []
+      responses:
+        '200':
+          description: List of currency codes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  example: USD
+                example: ["XXX", "AED", "AFN", "USD", "EUR", "GBP"]
+
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+      description: Use project ID as username and project password as password
+
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Use token generated from `/api/projects/{id}/token` endpoint
+
+  parameters:
+    ProjectId:
+      name: id
+      in: path
+      required: true
+      description: Project identifier
+      schema:
+        type: string
+        example: demo
+
+    MemberId:
+      name: memberId
+      in: path
+      required: true
+      description: Member identifier
+      schema:
+        type: integer
+        example: 123
+
+    BillId:
+      name: billId
+      in: path
+      required: true
+      description: Bill identifier
+      schema:
+        type: integer
+        example: 42
+
+  schemas:
+    Member:
+      type: object
+      required:
+        - id
+        - name
+        - weight
+        - activated
+      properties:
+        id:
+          type: integer
+          description: Unique identifier
+          example: 123
+        name:
+          type: string
+          description: Member name
+          example: Alice
+        weight:
+          type: number
+          format: float
+          description: Weight for bill splitting
+          example: 1.0
+        activated:
+          type: boolean
+          description: Whether the member is active
+          example: true
+        balance:
+          type: number
+          format: float
+          description: Current balance
+          example: 25.50
+
+    Bill:
+      type: object
+      required:
+        - id
+        - payer_id
+        - owers
+        - amount
+        - date
+        - creation_date
+        - what
+        - external_link
+        - original_currency
+        - converted_amount
+      properties:
+        id:
+          type: integer
+          description: Unique identifier
+          example: 42
+        payer_id:
+          type: integer
+          description: ID of the member who paid
+          example: 11
+        owers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+          description: Members who owe for this bill
+        amount:
+          type: number
+          format: float
+          description: Amount in original currency
+          example: 100.00
+        date:
+          type: string
+          format: date
+          description: Date of the bill
+          example: '2020-12-24'
+        creation_date:
+          type: string
+          format: date
+          description: Date the bill was created
+          example: '2021-01-13'
+        what:
+          type: string
+          description: Description of the expense
+          example: Raclette du nouvel an
+        external_link:
+          type: string
+          description: Optional external link
+          example: ''
+        original_currency:
+          type: string
+          description: Currency code (ISO 4217)
+          example: XXX
+        converted_amount:
+          type: number
+          format: float
+          description: Amount in project default currency
+          example: 100.00
+
+    Project:
+      type: object
+      required:
+        - id
+        - name
+        - contact_email
+        - default_currency
+        - members
+      properties:
+        id:
+          type: string
+          description: Project identifier
+          example: demo
+        name:
+          type: string
+          description: Project name
+          example: demonstration
+        contact_email:
+          type: string
+          format: email
+          description: Contact email
+          example: demo@notmyidea.org
+        default_currency:
+          type: string
+          description: Default currency (ISO 4217)
+          example: XXX
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+          description: Project members
+
+    TokenResponse:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          description: Generated authentication token
+          example: WyJ0ZXN0Il0.Rt04fNMmxp9YslCRq8hB6jE9s1Q
+
+    MemberStatistics:
+      type: object
+      required:
+        - member
+        - paid
+        - spent
+        - balance
+      properties:
+        member:
+          $ref: '#/components/schemas/Member'
+        paid:
+          type: number
+          format: float
+          description: Total amount paid by the member
+          example: 25.50
+        spent:
+          type: number
+          format: float
+          description: Total amount spent/owed by the member
+          example: 15.00
+        balance:
+          type: number
+          format: float
+          description: Current balance (paid - spent)
+          example: 10.50
+
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+          description: Error message
+        status:
+          type: integer
+          description: HTTP status code
+        details:
+          type: object
+          description: Additional error details
+
+  responses:
+    Unauthorized:
+      description: Authentication required or invalid credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
